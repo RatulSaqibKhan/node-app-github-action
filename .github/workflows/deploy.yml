@@ -18,7 +18,7 @@ jobs:
       - name: Run Tests & Capture Results
         # Pipes test output to a text file for the assignment requirement
         run: |
-          npm run check >  2>&1
+          npm run check > test-results.txt 2>&1
           exit_code=$?
           echo "Test exit code: $exit_code" >> test-results.txt
           exit $exit_code
