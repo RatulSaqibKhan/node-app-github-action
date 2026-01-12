@@ -1,0 +1,60 @@
+name: Node.js CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install
+      - name: Run Tests & Capture Results
+        # Pipes test output to a text file for the assignment requirement
+        run: |
+          npm run check >  2>&1
+          exit_code=$?
+          echo "Test exit code: $exit_code" >> test-results.txt
+          exit $exit_code
+      - name: Upload Test Results
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: test-results.txt
+
+  deploy:
+    needs: test
+    runs-on: self-hosted  # Targets your local machine/VM
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: test-report
+      - name: Display Test Results
+        run: cat test-results.txt
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Cache Node Modules
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+      - name: Ensure Prerequisites
+        run: |
+          pm2 --version || npm install -g pm2
+      - name: Deployment Mechanism
+        run: |
+          npm install --omit-dev
+          # Using PM2 for process management (recommended for Node.js)
+          pm2 restart node-app || pm2 start "./src/server.js" --name "node-app"
